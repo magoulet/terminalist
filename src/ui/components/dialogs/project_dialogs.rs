@@ -35,8 +35,6 @@ pub fn render_project_creation_dialog(
         ])
         .split(inner_area);
 
-    let input_paragraph = common::create_input_paragraph(input_buffer, cursor_position, "Project Name", theme);
-
     // Parent project selection field
     let parent_project_name = match selected_parent_index {
         None => "None (Root Project)".to_string(),
@@ -63,16 +61,9 @@ pub fn render_project_creation_dialog(
 
     // Render all components
     f.render_widget(main_block, dialog_area);
-    f.render_widget(input_paragraph, chunks[0]);
+    common::render_input_field(f, chunks[0], input_buffer, cursor_position, "Project Name", theme);
     f.render_widget(parent_paragraph, chunks[1]);
     f.render_widget(instructions_paragraph, chunks[3]);
-
-    // Set terminal cursor position with safe u16 conversion and overflow protection
-    let base_x = chunks[0].x.saturating_add(1);
-    let cursor_u16 = u16::try_from(cursor_position).unwrap_or(u16::MAX.saturating_sub(base_x));
-    let final_x = base_x.saturating_add(cursor_u16);
-    let final_y = chunks[0].y.saturating_add(1);
-    f.set_cursor_position((final_x, final_y));
 }
 
 pub fn render_project_edit_dialog(
@@ -99,8 +90,6 @@ pub fn render_project_edit_dialog(
         ])
         .split(inner_area);
 
-    let input_paragraph = common::create_input_paragraph(input_buffer, cursor_position, "Project Name", theme);
-
     let instructions = [
         ("Enter", theme.success, " Save Changes"),
         shortcuts::separator(theme),
@@ -110,13 +99,6 @@ pub fn render_project_edit_dialog(
 
     // Render all components
     f.render_widget(main_block, dialog_area);
-    f.render_widget(input_paragraph, chunks[0]);
+    common::render_input_field(f, chunks[0], input_buffer, cursor_position, "Project Name", theme);
     f.render_widget(instructions_paragraph, chunks[2]);
-
-    // Set terminal cursor position with safe u16 conversion and overflow protection
-    let base_x = chunks[0].x.saturating_add(1);
-    let cursor_u16 = u16::try_from(cursor_position).unwrap_or(u16::MAX.saturating_sub(base_x));
-    let final_x = base_x.saturating_add(cursor_u16);
-    let final_y = chunks[0].y.saturating_add(1);
-    f.set_cursor_position((final_x, final_y));
 }

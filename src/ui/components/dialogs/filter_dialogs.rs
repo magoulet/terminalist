@@ -49,8 +49,6 @@ pub fn render_picker_dialog(f: &mut Frame, area: Rect, view: &PickerView, theme:
         ])
         .split(inner_area);
 
-    let input_paragraph = common::create_input_paragraph(view.query, view.cursor, "Type to narrow", theme);
-
     let items: Vec<ListItem> = view
         .rows
         .iter()
@@ -87,9 +85,7 @@ pub fn render_picker_dialog(f: &mut Frame, area: Rect, view: &PickerView, theme:
     let instructions_paragraph = common::create_instructions_paragraph(&instructions, theme);
 
     f.render_widget(main_block, dialog_area);
-    f.render_widget(input_paragraph, chunks[0]);
+    common::render_input_field(f, chunks[0], view.query, view.cursor, "Type to narrow", theme);
     f.render_stateful_widget(list, chunks[1], &mut list_state);
     f.render_widget(instructions_paragraph, chunks[2]);
-
-    f.set_cursor_position((chunks[0].x + 1 + view.cursor as u16, chunks[0].y + 1));
 }

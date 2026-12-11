@@ -639,17 +639,22 @@ impl DialogComponent {
             .style(Style::default().fg(self.theme.border_dim));
         f.render_widget(main_block, popup_area);
 
-        // Render input field
-        let input_paragraph = Paragraph::new(self.input_buffer.as_str()).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title("Query")
-                .style(Style::default().fg(self.theme.border_dim)),
-        );
+        // Render input field. The query scrolls sideways once it outgrows the field, so the
+        // cursor stays inside the box instead of disappearing past its border.
+        let width = usize::from(layout[0].width.saturating_sub(2));
+        let (scroll, column) = text_edit::h_window(self.cursor_position, width);
+        let input_paragraph = Paragraph::new(self.input_buffer.as_str())
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title("Query")
+                    .style(Style::default().fg(self.theme.border_dim)),
+            )
+            .scroll((0, scroll as u16));
         f.render_widget(input_paragraph, layout[0]);
 
         // Set cursor position in input field
-        f.set_cursor_position((layout[0].x + 1 + self.cursor_position as u16, layout[0].y + 1));
+        f.set_cursor_position((layout[0].x + 1 + column as u16, layout[0].y + 1));
 
         // Render search results
         let results_text = if self.search_results.is_empty() {

@@ -72,8 +72,12 @@ pub fn render_task_dialog(f: &mut Frame, area: Rect, view: &TaskDialogView, them
     } else {
         "Task (try: tomorrow 3pm #Project @label p1)"
     };
+    // A title has nowhere to wrap to, so the field scrolls sideways to follow the cursor.
+    let (content_scroll, content_column) =
+        text_edit::h_window(view.content_cursor, usize::from(chunks[0].width.saturating_sub(2)));
     let content = Paragraph::new(view.content)
         .block(field_block(content_label, view.focus == TaskField::Content, theme))
+        .scroll((0, content_scroll as u16))
         .style(Style::default().fg(theme.text));
 
     // The description wraps by hand so the cursor position is known, and scrolls so the
@@ -133,7 +137,7 @@ pub fn render_task_dialog(f: &mut Frame, area: Rect, view: &TaskDialogView, them
     // Only the text fields show a cursor.
     match view.focus {
         TaskField::Content => {
-            f.set_cursor_position((chunks[0].x + 1 + view.content_cursor as u16, chunks[0].y + 1));
+            f.set_cursor_position((chunks[0].x + 1 + content_column as u16, chunks[0].y + 1));
         }
         TaskField::Description => {
             f.set_cursor_position((
@@ -175,12 +179,6 @@ pub fn render_reschedule_dialog(
         .split(inner_area);
 
     let task_line = Paragraph::new(task_content.to_string()).style(Style::default().fg(theme.text_muted));
-    let input_paragraph = common::create_input_paragraph(
-        input,
-        cursor,
-        "New date (fri 3pm, in 2 weeks, every monday, no date)",
-        theme,
-    );
     let instructions = [
         ("Enter", theme.success, " Reschedule"),
         shortcuts::separator(theme),
@@ -196,10 +194,15 @@ pub fn render_reschedule_dialog(
                 .style(Style::default().fg(theme.warning));
         f.render_widget(warning, chunks[1]);
     }
-    f.render_widget(input_paragraph, chunks[2]);
+    common::render_input_field(
+        f,
+        chunks[2],
+        input,
+        cursor,
+        "New date (fri 3pm, in 2 weeks, every monday, no date)",
+        theme,
+    );
     f.render_widget(common::create_instructions_paragraph(&instructions, theme), chunks[4]);
-
-    f.set_cursor_position((chunks[2].x + 1 + cursor as u16, chunks[2].y + 1));
 }
 
 /// The "go to day" box of the Completed view: one line of day text, read locally.
@@ -218,8 +221,6 @@ pub fn render_go_to_day_dialog(f: &mut Frame, area: Rect, input: &str, cursor: u
         ])
         .split(inner_area);
 
-    let input_paragraph =
-        common::create_input_paragraph(input, cursor, "Day (yesterday, 3 days ago, monday, nov 2)", theme);
     let instructions = [
         ("Enter", theme.success, " Show"),
         shortcuts::separator(theme),
@@ -227,7 +228,13 @@ pub fn render_go_to_day_dialog(f: &mut Frame, area: Rect, input: &str, cursor: u
     ];
 
     f.render_widget(main_block, dialog_area);
-    f.render_widget(input_paragraph, chunks[0]);
+    common::render_input_field(
+        f,
+        chunks[0],
+        input,
+        cursor,
+        "Day (yesterday, 3 days ago, monday, nov 2)",
+        theme,
+    );
     f.render_widget(common::create_instructions_paragraph(&instructions, theme), chunks[1]);
-    f.set_cursor_position((chunks[0].x + 1 + cursor as u16, chunks[0].y + 1));
 }

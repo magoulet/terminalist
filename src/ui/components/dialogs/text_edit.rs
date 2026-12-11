@@ -107,6 +107,19 @@ pub fn wrap(text: &str, width: usize) -> Vec<Row> {
     rows
 }
 
+/// Horizontal window of a single-line field `width` columns wide with its cursor at `cursor`:
+/// the index of the first character to draw, and the column to draw the cursor on.
+///
+/// A single-line field has nowhere to wrap to, so text past its right edge would simply be
+/// hidden while typing. Scrolling keeps the end of the line in view, and leaves one column
+/// past the cursor free so the character the cursor points at stays readable too.
+#[must_use]
+pub fn h_window(cursor: usize, width: usize) -> (usize, usize) {
+    let offset = cursor.saturating_sub(width.saturating_sub(2));
+    let column = (cursor - offset).min(width.saturating_sub(1));
+    (offset, column)
+}
+
 /// Row and column of the cursor in the wrapped text. A cursor right at a soft wrap sits at
 /// the start of the next row, where the next character typed would appear.
 #[must_use]
@@ -197,6 +210,23 @@ mod tests {
         let rows = wrap("ab\ncd", 10);
         assert_eq!(cursor_cell(&rows, 2), (0, 2));
         assert_eq!(cursor_cell(&rows, 3), (1, 0));
+    }
+
+    #[test]
+    fn a_short_line_needs_no_horizontal_scroll() {
+        assert_eq!(h_window(0, 40), (0, 0));
+        assert_eq!(h_window(5, 40), (0, 5));
+        assert_eq!(h_window(38, 40), (0, 38));
+    }
+
+    #[test]
+    fn a_long_line_scrolls_to_follow_the_cursor() {
+        // The cursor holds the second-to-last column, so the character it points at is shown.
+        assert_eq!(h_window(39, 40), (1, 38));
+        assert_eq!(h_window(100, 40), (62, 38));
+        // A field too narrow for any context still keeps the cursor inside itself.
+        assert_eq!(h_window(10, 2), (10, 0));
+        assert_eq!(h_window(10, 0), (10, 0));
     }
 
     #[test]

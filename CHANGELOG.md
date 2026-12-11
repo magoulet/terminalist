@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Long text hidden in dialog fields** - Single-line inputs (task title, project, label, search, reschedule) scroll sideways to follow the cursor. Long values used to run past the right border, with the cursor drawn outside the box.
+
 ## [0.6.0] - 2026-09-22
 
 ### Added

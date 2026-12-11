@@ -1,4 +1,5 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::{backend::TestBackend, layout::Rect, Terminal};
 use terminalist::entities::project;
 use terminalist::ui::components::dialog_component::TaskField;
 use terminalist::ui::components::DialogComponent;
@@ -315,4 +316,41 @@ fn test_go_to_completed_day_reads_the_typed_day() {
         press(&mut dialog, KeyCode::Enter),
         Action::ShowDialog(DialogType::Error(message)) if message.contains("someday")
     ));
+}
+
+/// The task title is a single line with nowhere to wrap, so a long one must scroll sideways:
+/// the end of the text has to stay readable and the terminal cursor must stay inside the field
+/// rather than being drawn on top of its border.
+#[test]
+fn test_long_task_title_scrolls_inside_its_field() {
+    let mut dialog = DialogComponent::new();
+    dialog.update(Action::ShowDialog(DialogType::TaskCreation {
+        default_project_uuid: None,
+        parent: None,
+    }));
+    let title = "Update ip-update-client on tars; add list configuration to the compose file";
+    type_text(&mut dialog, title);
+    assert_eq!(dialog.cursor_position, title.chars().count());
+
+    let area = Rect::new(0, 0, 100, 30);
+    let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+    terminal.draw(|f| dialog.render(f, area)).unwrap();
+
+    let backend = terminal.backend();
+    let buffer = backend.buffer();
+    let cursor = backend.cursor_position();
+    let symbol = |x: u16, y: u16| buffer[(x, y)].symbol().to_string();
+    let borders: Vec<u16> = (0..100).filter(|&x| symbol(x, cursor.y) == "│").collect();
+    let row: String = (0..100).map(|x| symbol(x, cursor.y)).collect();
+
+    // Dialog border, field border, field border, dialog border.
+    assert_eq!(borders.len(), 4, "unexpected box borders in {row:?}");
+    assert!(
+        cursor.x > borders[1] && cursor.x < borders[2],
+        "cursor at {cursor:?} left the title field: {row:?}"
+    );
+    assert!(
+        row.contains("to the compose file"),
+        "the tail of the title is hidden: {row:?}"
+    );
 }
