@@ -26,6 +26,12 @@ use ratatui::{
 };
 use uuid::Uuid;
 
+/// Order tasks for the date views: open tasks first, highest priority first, then completed,
+/// then deleted. The sort is stable, so ties keep the order the query returned them in.
+fn sort_by_priority(tasks: &mut [task::Model]) {
+    tasks.sort_by_key(|task| (task.is_deleted, task.is_completed, std::cmp::Reverse(task.priority)));
+}
+
 /// Main task list component that displays tasks in various view modes.
 ///
 /// This component handles:
@@ -162,6 +168,9 @@ impl TaskListComponent {
             }
         }
 
+        sort_by_priority(&mut overdue_tasks);
+        sort_by_priority(&mut today_tasks);
+
         // Add overdue section if there are overdue tasks
         if !overdue_tasks.is_empty() {
             self.items
@@ -202,7 +211,7 @@ impl TaskListComponent {
         let tomorrow = today + Duration::days(1);
 
         // Filter for root tasks due tomorrow
-        let tasks: Vec<task::Model> = self
+        let mut tasks: Vec<task::Model> = self
             .root_tasks()
             .into_iter()
             .filter(|t| {
@@ -219,7 +228,7 @@ impl TaskListComponent {
             .cloned()
             .collect();
 
-        // SQL already provides proper ordering (completion status -> priority -> order_index)
+        sort_by_priority(&mut tasks);
 
         for task in tasks {
             self.add_task_and_children_to_items(task, 0);
@@ -246,6 +255,11 @@ impl TaskListComponent {
                     }
                 }
             }
+        }
+
+        sort_by_priority(&mut overdue_tasks);
+        for tasks in future_tasks_by_date.values_mut() {
+            sort_by_priority(tasks);
         }
 
         // Add overdue section first
@@ -744,5 +758,47 @@ impl Component for TaskListComponent {
 
         // Render scrollbar using helper
         self.scrollbar_helper.render(f, scrollbar_area, self.theme.text_muted);
+    }
+}
+
+#[cfg(test)]
+mod sort_tests {
+    use super::*;
+
+    fn task(content: &str, priority: i32, is_completed: bool, is_deleted: bool) -> task::Model {
+        task::Model {
+            uuid: Uuid::new_v4(),
+            backend_uuid: Uuid::nil(),
+            remote_id: content.to_string(),
+            content: content.to_string(),
+            description: None,
+            project_uuid: Uuid::nil(),
+            section_uuid: None,
+            parent_uuid: None,
+            priority,
+            order_index: 0,
+            due_date: None,
+            due_datetime: None,
+            is_recurring: false,
+            deadline: None,
+            duration: None,
+            is_completed,
+            is_deleted,
+        }
+    }
+
+    #[test]
+    fn open_tasks_by_priority_then_completed_then_deleted() {
+        let mut tasks = vec![
+            task("p4", 1, false, false),
+            task("done p1", 4, true, false),
+            task("p2", 3, false, false),
+            task("deleted p1", 4, false, true),
+            task("p1", 4, false, false),
+            task("p4 second", 1, false, false),
+        ];
+        sort_by_priority(&mut tasks);
+        let order: Vec<&str> = tasks.iter().map(|t| t.content.as_str()).collect();
+        assert_eq!(order, ["p1", "p2", "p4", "p4 second", "done p1", "deleted p1"]);
     }
 }
